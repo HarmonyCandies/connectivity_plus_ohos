@@ -1,7 +1,7 @@
 name: connectivity_plus_ohos
 description: This plugin allows Flutter apps to discover network connectivity types that can be used on OpenHarmony.
 repository: https://github.com/harmonycandies/connectivity_plus_ohos
-version: 0.0.3
+version: 0.0.4
 topics:
   - connectivity
   - connectivity-plus
@@ -16,7 +16,7 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  connectivity_plus_platform_interface: ^1.2.4
+  connectivity_plus_platform_interface: ^2.0.1
 
 dev_dependencies:
   flutter_test:
