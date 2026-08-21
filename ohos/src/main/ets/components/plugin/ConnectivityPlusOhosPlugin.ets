@@ -11,6 +11,36 @@ import connection from '@ohos.net.connection';
 import { BusinessError } from '@ohos.base';
 import EventChannel, { StreamHandler, EventSink } from '@ohos/flutter_ohos/src/main/ets/plugin/common/EventChannel';
 
+/**
+ * Outcome of getDefaultNetSync() + getNetBearType().
+ * Keep in sync with test/check_connectivity_result.mjs.
+ */
+interface CheckConnectivityOutcome {
+  error?: ESObject;
+  hasDefaultNet?: boolean;
+  netId?: number;
+  bearerType?: string;
+}
+
+/**
+ * Maps a default-net lookup to the MethodChannel "check" payload.
+ * Official Android/iOS connectivity_plus returns 'none' when offline.
+ */
+function mapCheckConnectivityResult(outcome: CheckConnectivityOutcome): string {
+  if (outcome == null || outcome.error != null) {
+    return 'none';
+  }
+  if (outcome.hasDefaultNet === false) {
+    return 'none';
+  }
+  if (outcome.netId === 0) {
+    return 'none';
+  }
+  if (outcome.bearerType == null || outcome.bearerType.length == 0) {
+    return 'none';
+  }
+  return outcome.bearerType;
+}
 
 /** ConnectivityPlusOhosPlugin **/
 export default class ConnectivityPlusOhosPlugin implements FlutterPlugin, MethodCallHandler {
@@ -46,13 +76,26 @@ export default class ConnectivityPlusOhosPlugin implements FlutterPlugin, Method
 
   async onMethodCall(call: MethodCall, result: MethodResult): Promise<void> {
     if (call.method == "check") {
-      let netHandle = await connection.getDefaultNetSync();
-      result.success(await ConnectivityPlusOhosPlugin.getNetBearType(netHandle));
+      // Always complete MethodResult. getDefaultNetSync() throws BusinessError
+      // 2100002 when there is no default net; getNetCapabilitiesSync() can
+      // also throw (e.g. 2100001 when netId is 0). Official Android/iOS
+      // connectivity_plus returns 'none' offline — match that contract.
+      try {
+        let netHandle = connection.getDefaultNetSync();
+        if (netHandle == undefined || netHandle.netId == 0) {
+          result.success(mapCheckConnectivityResult({ hasDefaultNet: false }));
+          return;
+        }
+        result.success(mapCheckConnectivityResult({
+          bearerType: await ConnectivityPlusOhosPlugin.getNetBearType(netHandle)
+        }));
+      } catch (err) {
+        result.success(mapCheckConnectivityResult({ error: err }));
+      }
     } else {
       result.notImplemented()
     }
   }
-
 
   static async getNetBearType(netHandle: connection.NetHandle): Promise<string> {
     let data = await connection.getNetCapabilitiesSync(netHandle);
